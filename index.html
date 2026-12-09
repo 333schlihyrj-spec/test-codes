@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Trumba — make a photo of anything</title>
+<link rel="preconnect" href="https://api.fontshare.com" />
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
+<style>
+  :root{--bg:#0d0c0b;--surface:#171513;--line:#2a2724;--text:#f3efe9;--muted:#9a938a;--accent:#ff6a2b;--accent2:#ffb347}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:Satoshi,system-ui,sans-serif}
+  body{min-height:100vh;background:radial-gradient(900px 500px at 80% -10%,rgba(255,106,43,.16),transparent 60%),var(--bg)}
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 20px 64px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:40px}
+  .brand{font-family:'Clash Display',sans-serif;font-weight:700;font-size:28px;letter-spacing:.5px}
+  .brand span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:14px}
+  h1{font-family:'Clash Display',sans-serif;font-weight:600;font-size:clamp(34px,6vw,64px);line-height:1.02;margin:0 0 14px;max-width:14ch}
+  .lead{color:var(--muted);font-size:17px;margin:0 0 28px;max-width:52ch}
+  .grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:28px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+  label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin:0 0 8px}
+  textarea{width:100%;min-height:130px;resize:vertical;background:#0f0e0d;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:14px;font:inherit;font-size:16px;line-height:1.45}
+  input#key{width:100%;background:#0f0e0d;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;font-size:15px}
+  .hint{color:var(--muted);font-size:12px;margin:6px 0 16px}
+  input#key:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+  .chip{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+  .chip[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .ideas{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 18px}
+  .idea{background:#211e1b;border:none;color:var(--muted);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+  .idea:hover{color:var(--text)}
+  .go{width:100%;border:none;border-radius:12px;padding:16px;font:inherit;font-weight:700;font-size:17px;color:#1a0d05;background:linear-gradient(90deg,var(--accent),var(--accent2));cursor:pointer}
+  .go:disabled{opacity:.6;cursor:wait}
+  .stage{aspect-ratio:1/1;background:var(--surface);border:1px solid var(--line);border-radius:18px;display:grid;place-items:center;overflow:hidden;position:relative}
+  .stage img{width:100%;height:100%;object-fit:contain;display:block}
+  .empty{color:var(--muted);text-align:center;padding:24px}
+  .empty b{display:block;font-family:'Clash Display';font-size:22px;color:var(--text);margin-bottom:6px}
+  .shimmer{position:absolute;inset:0;background:linear-gradient(110deg,#171513 30%,#25211d 50%,#171513 70%);background-size:200% 100%;animation:sh 1.4s linear infinite;display:grid;place-items:center;color:var(--muted)}
+  @keyframes sh{to{background-position:-200% 0}}
+  .err{color:#ff8a7a;padding:24px;text-align:center}
+  .actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .actions[hidden]{display:none}
+  .btn2{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
+  .history{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:10px;margin-top:20px}
+  .history button{padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;background:none;aspect-ratio:1/1}
+  .history img{width:100%;height:100%;object-fit:cover;display:block}
+  .cap{color:var(--muted);font-size:14px;margin-top:10px;min-height:1.2em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="brand">TRUMBA<span>.</span></div><div class="sub">AI photo maker</div></header>
+  <div class="grid">
+    <section>
+      <h1>Make a photo of anything.</h1>
+      <p class="lead">Describe it in plain words. Trumba makes the picture.</p>
+      <form class="panel" id="form">
+        <label for="key">Your OpenAI API key</label>
+        <input id="key" type="password" placeholder="sk-..." autocomplete="off" />
+        <p class="hint">Get one at platform.openai.com/api-keys. It stays in this page only.</p>
+        <label for="prompt">What do you want a photo of?</label>
+        <textarea id="prompt" placeholder="A golden retriever surfing a giant wave at sunset"></textarea>
+        <div class="ideas" aria-label="Ideas">
+          <button type="button" class="idea">A cabin in snowy Utah mountains at night</button>
+          <button type="button" class="idea">An astronaut eating tacos on the moon</button>
+          <button type="button" class="idea">A tiny dragon sleeping in a teacup</button>
+        </div>
+        <label>Style</label>
+        <div class="chips" data-group="style">
+          <button type="button" class="chip" data-v="photo" aria-pressed="true">Photo</button>
+          <button type="button" class="chip" data-v="cinematic" aria-pressed="false">Cinematic</button>
+          <button type="button" class="chip" data-v="art" aria-pressed="false">Painting</button>
+          <button type="button" class="chip" data-v="cartoon" aria-pressed="false">Cartoon</button>
+        </div>
+        <label>Shape</label>
+        <div class="chips" data-group="ratio">
+          <button type="button" class="chip" data-v="1:1" aria-pressed="true">Square</button>
+          <button type="button" class="chip" data-v="16:9" aria-pressed="false">Wide</button>
+          <button type="button" class="chip" data-v="9:16" aria-pressed="false">Tall</button>
+        </div>
+        <button class="go" id="go" type="submit">Make my photo</button>
+      </form>
+    </section>
+    <section>
+      <div class="stage" id="stage"><div class="empty"><b>Your photo shows up here</b>Type an idea and hit the button.</div></div>
+      <div class="cap" id="cap"></div>
+      <div class="actions" id="actions" hidden>
+        <a class="btn2" id="dl" download="trumba.png">Download</a>
+        <button class="btn2" id="again" type="button">Make another version</button>
+      </div>
+      <div class="history" id="history"></div>
+    </section>
+  </div>
+</div>
+<script>
+const STYLES={
+  photo:p=>`A realistic, high-quality photograph of: ${p}. Natural lighting, sharp detail.`,
+  cinematic:p=>`A cinematic, dramatic film still of: ${p}. Moody lighting, shallow depth of field.`,
+  art:p=>`A beautiful digital painting of: ${p}.`,
+  cartoon:p=>`A fun, colorful cartoon illustration of: ${p}.`
+};
+const SIZES={'1:1':'1024x1024','16:9':'1536x1024','9:16':'1024x1536'};
+const $=id=>document.getElementById(id);
+const state={style:'photo',ratio:'1:1',last:null};
+document.querySelectorAll('.chips').forEach(g=>g.addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  g.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));
+  state[g.dataset.group]=b.dataset.v;
+}));
+document.querySelectorAll('.idea').forEach(b=>b.onclick=()=>{$('prompt').value=b.textContent;$('prompt').focus()});
+function show(item){
+  $('stage').style.aspectRatio=item.ratio.replace(':','/');
+  const img=document.createElement('img');img.src=item.src;img.alt=item.prompt;
+  $('stage').replaceChildren(img);
+  $('cap').textContent=item.prompt;$('dl').href=item.src;$('actions').hidden=false;
+}
+async function make(prompt,style,ratio){
+  const key=$('key').value.trim();
+  if(!key){$('key').focus();$('stage').innerHTML='<div class="err">Paste your OpenAI API key first.</div>';return}
+  $('go').disabled=true;$('go').textContent='Making your photo…';
+  $('stage').style.aspectRatio=ratio.replace(':','/');
+  $('stage').innerHTML='<div class="shimmer">Trumba is creating your photo… (about 20–60 seconds)</div>';
+  $('actions').hidden=true;$('cap').textContent='';
+  try{
+    const call=async(model,size)=>{
+      const body={model,prompt:STYLES[style](prompt),size,n:1};
+      if(model==='dall-e-3')body.response_format='b64_json';
+      const r=await fetch('https://api.openai.com/v1/images/generations',{
+        method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(body)});
+      const d=await r.json().catch(()=>({}));
+      return {ok:r.ok,status:r.status,d};
+    };
+    let res=await call('gpt-image-1',SIZES[ratio]);
+    if(!res.ok&&res.status!==401&&res.status!==429){
+      // gpt-image-1 often needs organization verification - fall back to DALL-E 3
+      const D3={'1:1':'1024x1024','16:9':'1792x1024','9:16':'1024x1792'};
+      res=await call('dall-e-3',D3[ratio]);
+    }
+    if(!res.ok){
+      const msg=res.d.error?.message||'Something went wrong. Try again.';
+      if(res.status===401)throw new Error('Your OpenAI API key is not valid. Check it and paste it again.');
+      if(res.status===429)throw new Error('OpenAI says you are out of credit or going too fast. Add billing at platform.openai.com/settings/organization/billing. ('+msg+')');
+      throw new Error(msg);
+    }
+    const d=res.d;
+    const item={src:'data:image/png;base64,'+d.data[0].b64_json,prompt,style,ratio};
+    state.last=item;show(item);
+    const t=document.createElement('button');t.type='button';t.title=prompt;
+    const ti=document.createElement('img');ti.src=item.src;ti.alt='';t.append(ti);
+    t.onclick=()=>show(item);$('history').prepend(t);
+  }catch(e){const d=document.createElement('div');d.className='err';d.textContent=e.message==='Failed to fetch'?"Couldn't reach OpenAI. Check your internet connection and API key, then try again.":e.message;$('stage').replaceChildren(d)}
+  finally{$('go').disabled=false;$('go').textContent='Make my photo'}
+}
+$('form').onsubmit=e=>{e.preventDefault();const p=$('prompt').value.trim();if(!p){$('prompt').focus();return}make(p,state.style,state.ratio)};
+$('again').onclick=()=>{const l=state.last;if(l)make(l.prompt,l.style,l.ratio)};
+</script>
+</body>
+</html>
