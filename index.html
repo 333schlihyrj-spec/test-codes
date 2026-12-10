@@ -1037,6 +1037,7 @@ Your BookNest account is active on this browser.
   <h2>🔐 BookNest Admin Inbox</h2>
   <p>Review book submissions. You must be logged in with the BookNest admin account. PDF submissions can be published in Community Books; typed books and Word documents can be reviewed and approved here.</p>
   <button onclick="loadAdminRequests()">↻ Refresh Requests</button>
+  <p id="adminRealtimeStatus" class="small" role="status">Connecting to live request updates…</p>
   <div id="adminRequestList"><p>Loading requests...</p></div>
 </section>
 
@@ -2834,6 +2835,47 @@ async function loadApprovedBooks(){
 function isAdmin(){
   return !!currentUser && ADMIN_EMAILS.includes((currentUser.email || "").toLowerCase());
 }
+
+/* LIVE ADMIN INBOX: new requests appear automatically without pressing Refresh. */
+let adminRequestsChannel = null;
+let adminRealtimeRefreshTimer = null;
+function startAdminRequestRealtime(){
+  if(!sb || !isAdmin()) return;
+  const statusEl=document.getElementById("adminRealtimeStatus");
+  if(adminRequestsChannel){
+    if(statusEl) statusEl.textContent="🟢 Live updates are enabled. New requests appear automatically.";
+    return;
+  }
+  if(statusEl) statusEl.textContent="Connecting to live request updates…";
+  adminRequestsChannel=sb.channel("booknest-admin-live-requests")
+    .on("postgres_changes", {
+      event:"*",
+      schema:"public",
+      table:"book_requests"
+    }, payload=>{
+      // Refresh the inbox immediately when a request is inserted or its status changes.
+      if(adminRealtimeRefreshTimer) clearTimeout(adminRealtimeRefreshTimer);
+      adminRealtimeRefreshTimer=setTimeout(()=>{
+        if(document.getElementById("adminInbox")?.style.display !== "none" && isAdmin()){
+          loadAdminRequests();
+          if(payload.eventType === "INSERT"){
+            const title=payload.new?.book_title || "a new book";
+            if("Notification" in window && Notification.permission === "granted"){
+              new Notification("New BookNest request", {body:title+" was just submitted."});
+            }
+          }
+        }
+      }, 150);
+    })
+    .subscribe((status)=>{
+      if(!statusEl) return;
+      if(status === "SUBSCRIBED"){
+        statusEl.textContent="🟢 Live updates connected — new book requests will appear automatically.";
+      }else if(status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED"){
+        statusEl.textContent="⚠️ Live updates are unavailable. Use Refresh Requests, and check the Supabase Realtime setup.";
+      }
+    });
+}
 async function showAdminInbox(){
   if(!sb){alert("BookNest could not connect to Supabase. Check your internet connection and refresh the page.");return;}
   const {data:{user}}=await sb.auth.getUser();
@@ -2847,6 +2889,7 @@ async function showAdminInbox(){
   document.getElementById("adminInbox").style.display="block";
   window.scrollTo(0,0);
   loadAdminRequests();
+  startAdminRequestRealtime();
 }
 function addText(parent,tag,text,className){
   const el=document.createElement(tag);
