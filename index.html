@@ -2722,6 +2722,11 @@ document.getElementById("requestForm").addEventListener("submit",async function(
   errorBox.style.display="none";
   successBox.style.display="none";
 
+  if(!sb){
+    errorBox.textContent="BookNest cannot connect to Supabase. Check the Supabase URL/key and reload the page.";
+    errorBox.style.display="block";
+    return;
+  }
   const {data:{user},error:userError}=await sb.auth.getUser();
   if(userError || !user){
     errorBox.textContent="Please log in before submitting a book.";
@@ -2735,6 +2740,11 @@ document.getElementById("requestForm").addEventListener("submit",async function(
   const bookText=document.getElementById("requestBookText").value.trim();
   const file=document.getElementById("requestFile").files[0];
 
+  if(!title){
+    errorBox.textContent="Please enter a book title.";
+    errorBox.style.display="block";
+    return;
+  }
   if(!bookText && !file){
     errorBox.textContent="Please type your book or upload a Word document.";
     errorBox.style.display="block";
@@ -2839,6 +2849,7 @@ function isAdmin(){
 /* LIVE ADMIN INBOX: new requests appear automatically without pressing Refresh. */
 let adminRequestsChannel = null;
 let adminRealtimeRefreshTimer = null;
+let adminInboxPollTimer = null;
 function startAdminRequestRealtime(){
   if(!sb || !isAdmin()) return;
   const statusEl=document.getElementById("adminRealtimeStatus");
@@ -2890,6 +2901,12 @@ async function showAdminInbox(){
   window.scrollTo(0,0);
   loadAdminRequests();
   startAdminRequestRealtime();
+  // Polling fallback: the inbox still refreshes if Supabase Realtime is not enabled.
+  if(adminInboxPollTimer) clearInterval(adminInboxPollTimer);
+  adminInboxPollTimer=setInterval(()=>{
+    const inbox=document.getElementById("adminInbox");
+    if(isAdmin() && inbox && inbox.style.display !== "none") loadAdminRequests();
+  },5000);
 }
 function addText(parent,tag,text,className){
   const el=document.createElement(tag);
